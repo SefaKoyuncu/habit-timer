@@ -5,14 +5,27 @@
 /**
  * Represents a habit that can be tracked
  */
-export interface Habit {
-  id: string;
-  name: string;
-  icon: string;
-  color: string;
-  todayDuration: number;
-  totalDuration: number;
-  lastActive: number;
+@Observed
+export class Habit {
+  @Track id: string;
+  @Track name: string;
+  @Track icon: string;
+  @Track color: string;
+  @Track todayDuration: number;
+  @Track totalDuration: number;
+  @Track lastActive: number;
+  @Track averageHeartRate: number;
+
+  constructor(id: string, name: string, icon: string, color: string, todayDuration: number = 0, totalDuration: number = 0, lastActive: number = 0, averageHeartRate: number = 0) {
+    this.id = id;
+    this.name = name;
+    this.icon = icon;
+    this.color = color;
+    this.todayDuration = todayDuration;
+    this.totalDuration = totalDuration;
+    this.lastActive = lastActive;
+    this.averageHeartRate = averageHeartRate;
+  }
 }
 
 /**
@@ -44,49 +57,9 @@ export class StorageKeys {
 }
 
 export const DEFAULT_HABITS: Habit[] = [
-  {
-    id: 'reading',
-    name: 'Reading',
-    icon: '📚',
-    color: '#4A90E2',
-    todayDuration: 0,
-    totalDuration: 0,
-    lastActive: 0
-  },
-  {
-    id: 'exercise',
-    name: 'Exercise',
-    icon: '💪',
-    color: '#E24A4A',
-    todayDuration: 0,
-    totalDuration: 0,
-    lastActive: 0
-  },
-  {
-    id: 'meditation',
-    name: 'Meditation',
-    icon: '🧘',
-    color: '#9B59B6',
-    todayDuration: 0,
-    totalDuration: 0,
-    lastActive: 0
-  },
-  {
-    id: 'study',
-    name: 'Study',
-    icon: '📝',
-    color: '#F39C12',
-    todayDuration: 0,
-    totalDuration: 0,
-    lastActive: 0
-  },
-  {
-    id: 'practice',
-    name: 'Practice',
-    icon: '🎸',
-    color: '#1ABC9C',
-    todayDuration: 0,
-    totalDuration: 0,
-    lastActive: 0
-  }
+  new Habit('reading', 'Reading', '📚', '#4A90E2'),
+  new Habit('exercise', 'Exercise', '💪', '#E24A4A'),
+  new Habit('meditation', 'Meditation', '🧘', '#9B59B6'),
+  new Habit('study', 'Study', '📝', '#F39C12'),
+  new Habit('practice', 'Practice', '🎸', '#1ABC9C')
 ];

@@ -9,6 +9,12 @@
  */
 
 import { hilog } from '@kit.PerformanceAnalysisKit';
+import { sensor } from '@kit.SensorServiceKit';
+import { BusinessError } from '@kit.BasicServicesKit';
+import { notificationManager } from '@kit.NotificationKit';
+import { wantAgent, WantAgent } from '@kit.AbilityKit';
+import { formBindingData, formProvider } from '@kit.FormKit';
+import { preferences } from '@kit.ArkData';
 import { DEFAULT_HABITS, Habit, StorageKeys, TimerState } from '../models/HabitModel';
 import { PreferencesService } from './PreferencesService';
 
@@ -36,6 +42,7 @@ export class HabitService {
   private preferencesService: PreferencesService;
   private habitUpdateCallback: HabitUpdateCallback | null = null;
   private timerUpdateCallback: TimerUpdateCallback | null = null;
+  private hrSamples: number[] = [];
 
   constructor(preferencesService: PreferencesService) {
     this.preferencesService = preferencesService;
@@ -50,10 +57,10 @@ export class HabitService {
       const savedHabits = await this.preferencesService.getObject<Habit[]>(StorageKeys.HABITS, []);
 
       if (savedHabits.length > 0) {
-        this.habits = savedHabits;
-        hilog.info(0x0000, TAG, `Loaded ${savedHabits.length} habits from storage`);
+        this.habits = savedHabits.map(h => new Habit(h.id, h.name, h.icon, h.color, h.todayDuration, h.totalDuration, h.lastActive, h.averageHeartRate));
+        hilog.info(0x0000, TAG, `Loaded ${this.habits.length} habits from storage`);
       } else {
-        this.habits = Array.from(DEFAULT_HABITS);
+        this.habits = DEFAULT_HABITS.map(h => new Habit(h.id, h.name, h.icon, h.color, h.todayDuration, h.totalDuration, h.lastActive, h.averageHeartRate));
         await this.saveHabits();
         hilog.info(0x0000, TAG, 'Initialized with default habits');
       }
@@ -94,19 +101,7 @@ export class HabitService {
    * Get habit by ID
    */
   getHabitById(id: string): Habit | null {
-    const habit = this.habits.find(h => h.id === id);
-    if (!habit) {
-      return null;
-    }
-    return {
-      id: habit.id,
-      name: habit.name,
-      icon: habit.icon,
-      color: habit.color,
-      todayDuration: habit.todayDuration,
-      totalDuration: habit.totalDuration,
-      lastActive: habit.lastActive
-    };
+    return this.habits.find(h => h.id === id) || null;
   }
 
   /**
@@ -151,6 +146,12 @@ export class HabitService {
     await this.saveTimerState();
     this.notifyTimerUpdate();
 
+    if (habitId === 'exercise') {
+      this.startHeartRateMonitoring();
+    }
+
+    this.sendRunningNotification(habit.name);
+
     hilog.info(0x0000, TAG, `Timer started for habit: ${habitId}`);
   }
 
@@ -188,6 +189,9 @@ export class HabitService {
     await this.saveTimerState();
     this.notifyTimerUpdate();
 
+    this.stopHeartRateMonitoring();
+    this.cancelNotification();
+
     hilog.info(0x0000, TAG, `Timer paused. Session duration: ${sessionDuration}s`);
   }
 
@@ -209,6 +213,7 @@ export class HabitService {
 
     await this.saveTimerState();
     this.notifyTimerUpdate();
+    this.cancelNotification();
 
     hilog.info(0x0000, TAG, 'Timer reset');
   }
@@ -238,6 +243,81 @@ export class HabitService {
    */
   setTimerUpdateCallback(callback: TimerUpdateCallback): void {
     this.timerUpdateCallback = callback;
+  }
+
+  private startHeartRateMonitoring(): void {
+    this.hrSamples = [];
+    try {
+      sensor.on(sensor.SensorId.HEART_RATE, (data) => {
+        this.hrSamples.push(data.heartRate);
+        hilog.info(0x0000, TAG, `Heart rate sample: ${data.heartRate}`);
+      }, { interval: 1000000000 }); // 1 second interval
+    } catch (error) {
+      const err = error as BusinessError;
+      hilog.error(0x0000, TAG, `Failed to start HR monitoring: ${err.message}`);
+    }
+  }
+
+  private async sendRunningNotification(habitName: string): Promise<void> {
+    try {
+      const wantAgentInfo: wantAgent.WantAgentInfo = {
+        wants: [
+          {
+            bundleName: this.preferencesService.getContext().abilityInfo.bundleName,
+            abilityName: 'EntryAbility',
+          }
+        ],
+        operationType: wantAgent.OperationType.START_ABILITY,
+        requestCode: 0,
+        wantAgentFlags: [wantAgent.WantAgentFlags.UPDATE_PRESENT_FLAG]
+      };
+
+      const agent = await wantAgent.getWantAgent(wantAgentInfo);
+
+      const notificationRequest: notificationManager.NotificationRequest = {
+        id: 1,
+        content: {
+          notificationContentType: notificationManager.ContentType.NOTIFICATION_CONTENT_BASIC_TEXT,
+          normal: {
+            title: 'Habit in Progress',
+            text: `${habitName} timer is running.`,
+            additionalText: 'Focus on your goal!'
+          }
+        },
+        notificationSlotType: notificationManager.SlotType.OTHER_TYPES,
+        wantAgent: agent,
+        isFloatingIcon: true
+      };
+
+      await notificationManager.publish(notificationRequest);
+    } catch (error) {
+      hilog.error(0x0000, TAG, `Failed to send notification: ${error}`);
+    }
+  }
+
+  private cancelNotification(): void {
+    notificationManager.cancel(1).catch((err: BusinessError) => {
+      hilog.error(0x0000, TAG, `Failed to cancel notification: ${err.message}`);
+    });
+  }
+
+  private stopHeartRateMonitoring(): void {
+    try {
+      sensor.off(sensor.SensorId.HEART_RATE);
+      if (this.hrSamples.length > 0) {
+        const sum = this.hrSamples.reduce((a, b) => a + b, 0);
+        const avg = Math.round(sum / this.hrSamples.length);
+        const habit = this.habits.find(h => h.id === this.timerState.currentHabitId);
+        if (habit) {
+          habit.averageHeartRate = avg;
+          this.saveHabits();
+          this.notifyHabitUpdate();
+        }
+      }
+    } catch (error) {
+      const err = error as BusinessError;
+      hilog.error(0x0000, TAG, `Failed to stop HR monitoring: ${err.message}`);
+    }
   }
 
   /**
@@ -314,9 +394,36 @@ export class HabitService {
       const tempTodayDuration = habit.todayDuration + currentSessionTime;
 
       hilog.info(0x0000, TAG, `Auto-save: ${habit.name} - ${tempTodayDuration}s today`);
-      // Note: We don't actually update the habit duration yet, just log for safety
-      // Duration is updated when timer is paused
+
+      this.updateWidget(habit.name, tempTodayDuration);
     }
+  }
+
+  private async updateWidget(name: string, duration: number): Promise<void> {
+    try {
+      let formData: Record<string, string> = {
+        'habitName': name,
+        'todayDuration': this.formatDurationForWidget(duration)
+      };
+      let bindingData = formBindingData.createFormBindingData(formData);
+
+      const prefs = await preferences.getPreferences(this.preferencesService.getContext(), 'widget_prefs');
+      let formIds = await prefs.get('form_ids', []) as string[];
+
+      for (const formId of formIds) {
+        await formProvider.updateForm(formId, bindingData);
+      }
+      hilog.info(0x0000, TAG, `Widget updated for ${formIds.length} forms: ${name} - ${duration}s`);
+    } catch (err) {
+      hilog.error(0x0000, TAG, `Failed to update widget: ${err}`);
+    }
+  }
+
+  private formatDurationForWidget(seconds: number): string {
+    if (seconds < 60) return `${seconds}s`;
+    const mins = Math.floor(seconds / 60);
+    if (mins < 60) return `${mins}m`;
+    return `${Math.floor(mins / 60)}h ${mins % 60}m`;
   }
 
   /**

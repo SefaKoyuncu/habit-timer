@@ -24,6 +24,10 @@ export class PreferencesService {
     this.context = context;
   }
 
+  getContext(): common.UIAbilityContext {
+    return this.context;
+  }
+
   /**
    * Initialize the preferences instance
    * Must be called before any read/write operations

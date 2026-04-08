@@ -5,9 +5,10 @@
  * It demonstrates the Stage Model architecture used in HarmonyOS Next.
  */
 
-import { AbilityConstant, UIAbility, Want } from '@kit.AbilityKit';
+import { AbilityConstant, UIAbility, Want, abilityAccessCtrl, Permissions } from '@kit.AbilityKit';
 import { hilog } from '@kit.PerformanceAnalysisKit';
 import { window } from '@kit.ArkUI';
+import { BusinessError } from '@kit.BasicServicesKit';
 
 const TAG: string = 'EntryAbility';
 
@@ -17,6 +18,17 @@ export default class EntryAbility extends UIAbility {
    */
   onCreate(want: Want, launchParam: AbilityConstant.LaunchParam): void {
     hilog.info(0x0000, TAG, '%{public}s', 'Ability onCreate');
+    this.requestPermissions();
+  }
+
+  private requestPermissions(): void {
+    const permissions: Array<Permissions> = ['ohos.permission.HEALTH_DATA_READ'];
+    const atManager = abilityAccessCtrl.createAtManager();
+    atManager.requestPermissionsFromUser(this.context, permissions).then((data) => {
+      hilog.info(0x0000, TAG, 'Permission request result: %{public}s', JSON.stringify(data));
+    }).catch((err: BusinessError) => {
+      hilog.error(0x0000, TAG, 'Failed to request permissions: %{public}s', JSON.stringify(err));
+    });
   }
 
   /**
