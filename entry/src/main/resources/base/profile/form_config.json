@@ -1,0 +1,22 @@
+{
+  "forms": [
+    {
+      "name": "widget",
+      "description": "Show current habit status",
+      "src": "./ets/widget/pages/WidgetCard.ets",
+      "window": {
+        "designWidth": 720,
+        "autoDesignWidth": true
+      },
+      "colorMode": "dark",
+      "isDefault": true,
+      "updateEnabled": true,
+      "scheduledUpdateTime": "10:30",
+      "updateDuration": 1,
+      "defaultDimension": "2*2",
+      "supportDimensions": [
+        "2*2"
+      ]
+    }
+  ]
+}

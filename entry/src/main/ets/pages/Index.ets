@@ -19,6 +19,7 @@ struct Index {
   };
   @State currentElapsedTime: number = 0;
   @State showHabitList: boolean = true;
+  @State trustedDevicesCount: number = 0;
   private habitService: HabitService | null = null;
   private preferencesService: PreferencesService | null = null;
   private context: common.UIAbilityContext | null = null;
@@ -47,8 +48,11 @@ struct Index {
       this.timerState = this.habitService.getTimerState();
 
       this.timerUpdateInterval = setInterval(() => {
-        if (this.habitService && this.timerState.isRunning) {
-          this.currentElapsedTime = this.habitService.getCurrentElapsedTime();
+        if (this.habitService) {
+          if (this.timerState.isRunning) {
+            this.currentElapsedTime = this.habitService.getCurrentElapsedTime();
+          }
+          this.trustedDevicesCount = this.habitService.getTrustedDevices().length;
         }
       }, 1000);
 
@@ -171,29 +175,43 @@ struct Index {
   @Builder
   HabitListView() {
     Column() {
-      Text('HabitTimer')
-        .fontSize(24)
-        .fontWeight(FontWeight.Bold)
-        .fontColor(Color.White)
-        .margin({ top: 20, bottom: 10 })
-
-      Text('Select a habit to start')
-        .fontSize(14)
-        .fontColor('#B0B0B0')
-        .margin({ bottom: 20 })
-
       List({ scroller: this.habitListScroller, space: 12 }) {
+        ListItem() {
+          Column() {
+            Text('HabitTimer')
+              .fontSize(24)
+              .fontWeight(FontWeight.Bold)
+              .fontColor(Color.White)
+              .margin({ top: 40, bottom: 10 })
+
+            Text(this.trustedDevicesCount > 0 ? `Connected to ${this.trustedDevicesCount} devices` : 'Select a habit to start')
+              .fontSize(14)
+              .fontColor(this.trustedDevicesCount > 0 ? '#00D4AA' : '#B0B0B0')
+              .margin({ bottom: 10 })
+          }
+          .width('100%')
+        }
+
         ForEach(this.habits, (habit: Habit) => {
           ListItem() {
             this.HabitCard(habit);
           }
         }, (habit: Habit) => habit.id)
+
+        ListItem() {
+          Row().height(40)
+        }
       }
-      .scrollBar(BarState.Auto)
+      .scrollBar(BarState.Off)
       .edgeEffect(EdgeEffect.Spring)
-      .padding({ left: 16, right: 16, bottom: 20 })
+      .padding({ left: 16, right: 16 })
       .width('100%')
       .layoutWeight(1)
+      .focusable(true)
+      .defaultFocus(true)
+      .onScrollFrameBegin((offset: number, state: ScrollState) => {
+        return { offsetRemain: offset };
+      })
     }
     .width('100%')
     .height('100%')
@@ -218,6 +236,13 @@ struct Index {
             .fontSize(12)
             .fontColor('#B0B0B0')
             .alignSelf(ItemAlign.Start)
+
+          if (habit.id === 'exercise' && habit.averageHeartRate > 0) {
+            Text(`Avg HR: ${habit.averageHeartRate} bpm`)
+              .fontSize(12)
+              .fontColor('#FF4500')
+              .alignSelf(ItemAlign.Start)
+          }
         }
         .alignItems(HorizontalAlign.Start)
         .layoutWeight(1)
@@ -244,6 +269,7 @@ struct Index {
             Column({ space: 8 }) {
               Text(this.selectedHabit.icon)
                 .fontSize(48)
+                .margin({ top: 40 })
 
               Text(this.selectedHabit.name)
                 .fontSize(20)
@@ -294,15 +320,26 @@ struct Index {
               .onClick(() => {
                 this.onResetClick();
               })
+
+            Button('Back')
+              .width('80%')
+              .height(50)
+              .fontSize(18)
+              .fontWeight(FontWeight.Medium)
+              .backgroundColor('transparent')
+              .fontColor('#B0B0B0')
+              .onClick(() => {
+                this.onBackClick();
+              })
           }
           .width('100%')
           .alignItems(HorizontalAlign.Center)
         }
         .width('100%')
-        .padding({ top: 20, bottom: 20 })
+        .padding({ bottom: 60 })
       }
     }
-    .scrollBar(BarState.Auto)
+    .scrollBar(BarState.Off)
     .edgeEffect(EdgeEffect.Spring)
     .width('100%')
     .height('100%')

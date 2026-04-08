@@ -31,6 +31,14 @@
     {
       "name": "habit_practice",
       "value": "Practice"
+    },
+    {
+      "name": "reason_health_data_read",
+      "value": "Need heart rate data to track exercise intensity"
+    },
+    {
+      "name": "reason_distributed_datasync",
+      "value": "Need distributed data sync for cross-device habit tracking"
     }
   ]
 }
