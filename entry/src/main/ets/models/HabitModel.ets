@@ -7,16 +7,16 @@
  */
 @Observed
 export class Habit {
-  id: string;
-  name: string;
-  icon: string;
-  color: string;
-  todayDuration: number;
-  totalDuration: number;
-  lastActive: number;
-  @Track averageHeartRate: number = 0;
+  @Track id: string;
+  @Track name: string;
+  @Track icon: string;
+  @Track color: string;
+  @Track todayDuration: number;
+  @Track totalDuration: number;
+  @Track lastActive: number;
+  @Track averageHeartRate: number;
 
-  constructor(id: string, name: string, icon: string, color: string, todayDuration: number = 0, totalDuration: number = 0, lastActive: number = 0) {
+  constructor(id: string, name: string, icon: string, color: string, todayDuration: number = 0, totalDuration: number = 0, lastActive: number = 0, averageHeartRate: number = 0) {
     this.id = id;
     this.name = name;
     this.icon = icon;
@@ -24,6 +24,7 @@ export class Habit {
     this.todayDuration = todayDuration;
     this.totalDuration = totalDuration;
     this.lastActive = lastActive;
+    this.averageHeartRate = averageHeartRate;
   }
 }
 

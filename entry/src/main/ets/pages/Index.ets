@@ -19,7 +19,6 @@ struct Index {
   };
   @State currentElapsedTime: number = 0;
   @State showHabitList: boolean = true;
-  @State trustedDevicesCount: number = 0;
   private habitService: HabitService | null = null;
   private preferencesService: PreferencesService | null = null;
   private context: common.UIAbilityContext | null = null;
@@ -48,11 +47,8 @@ struct Index {
       this.timerState = this.habitService.getTimerState();
 
       this.timerUpdateInterval = setInterval(() => {
-        if (this.habitService) {
-          if (this.timerState.isRunning) {
-            this.currentElapsedTime = this.habitService.getCurrentElapsedTime();
-          }
-          this.trustedDevicesCount = this.habitService.getTrustedDevices().length;
+        if (this.habitService && this.timerState.isRunning) {
+          this.currentElapsedTime = this.habitService.getCurrentElapsedTime();
         }
       }, 1000);
 
@@ -184,9 +180,9 @@ struct Index {
               .fontColor(Color.White)
               .margin({ top: 40, bottom: 10 })
 
-            Text(this.trustedDevicesCount > 0 ? `Connected to ${this.trustedDevicesCount} devices` : 'Select a habit to start')
+            Text('Select a habit to start')
               .fontSize(14)
-              .fontColor(this.trustedDevicesCount > 0 ? '#00D4AA' : '#B0B0B0')
+              .fontColor('#B0B0B0')
               .margin({ bottom: 10 })
           }
           .width('100%')

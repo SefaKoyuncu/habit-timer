@@ -22,7 +22,7 @@ export default class EntryAbility extends UIAbility {
   }
 
   private requestPermissions(): void {
-    const permissions: Array<Permissions> = ['ohos.permission.HEALTH_DATA_READ', 'ohos.permission.DISTRIBUTED_DATASYNC'];
+    const permissions: Array<Permissions> = ['ohos.permission.HEALTH_DATA_READ'];
     const atManager = abilityAccessCtrl.createAtManager();
     atManager.requestPermissionsFromUser(this.context, permissions).then((data) => {
       hilog.info(0x0000, TAG, 'Permission request result: %{public}s', JSON.stringify(data));

@@ -15,7 +15,6 @@ import { notificationManager } from '@kit.NotificationKit';
 import { wantAgent, WantAgent } from '@kit.AbilityKit';
 import { formBindingData, formProvider } from '@kit.FormKit';
 import { preferences } from '@kit.ArkData';
-import { distributedDeviceManager } from '@kit.DistributedServiceKit';
 import { DEFAULT_HABITS, Habit, StorageKeys, TimerState } from '../models/HabitModel';
 import { PreferencesService } from './PreferencesService';
 
@@ -44,7 +43,6 @@ export class HabitService {
   private habitUpdateCallback: HabitUpdateCallback | null = null;
   private timerUpdateCallback: TimerUpdateCallback | null = null;
   private hrSamples: number[] = [];
-  private deviceManager: distributedDeviceManager.DeviceManager | null = null;
 
   constructor(preferencesService: PreferencesService) {
     this.preferencesService = preferencesService;
@@ -55,15 +53,14 @@ export class HabitService {
    */
   async init(): Promise<void> {
     try {
-      this.initDistributedDeviceManager();
       // Load habits from preferences or use defaults
       const savedHabits = await this.preferencesService.getObject<Habit[]>(StorageKeys.HABITS, []);
 
       if (savedHabits.length > 0) {
-        this.habits = savedHabits.map(h => new Habit(h.id, h.name, h.icon, h.color, h.todayDuration, h.totalDuration, h.lastActive));
+        this.habits = savedHabits.map(h => new Habit(h.id, h.name, h.icon, h.color, h.todayDuration, h.totalDuration, h.lastActive, h.averageHeartRate));
         hilog.info(0x0000, TAG, `Loaded ${this.habits.length} habits from storage`);
       } else {
-        this.habits = DEFAULT_HABITS.map(h => new Habit(h.id, h.name, h.icon, h.color, h.todayDuration, h.totalDuration, h.lastActive));
+        this.habits = DEFAULT_HABITS.map(h => new Habit(h.id, h.name, h.icon, h.color, h.todayDuration, h.totalDuration, h.lastActive, h.averageHeartRate));
         await this.saveHabits();
         hilog.info(0x0000, TAG, 'Initialized with default habits');
       }
@@ -266,7 +263,7 @@ export class HabitService {
       const wantAgentInfo: wantAgent.WantAgentInfo = {
         wants: [
           {
-            bundleName: 'com.hmosdemos.wearable.how_to_use_arkdata_kit',
+            bundleName: this.preferencesService.getContext().abilityInfo.bundleName,
             abilityName: 'EntryAbility',
           }
         ],
@@ -386,25 +383,6 @@ export class HabitService {
   /**
    * Auto-save progress while timer is running
    */
-  private initDistributedDeviceManager(): void {
-    try {
-      this.deviceManager = distributedDeviceManager.createDeviceManager('com.hmosdemos.wearable.how_to_use_arkdata_kit');
-      hilog.info(0x0000, TAG, 'Distributed Device Manager initialized');
-    } catch (err) {
-      hilog.error(0x0000, TAG, `Failed to init Distributed Device Manager: ${err}`);
-    }
-  }
-
-  getTrustedDevices(): distributedDeviceManager.DeviceBasicInfo[] {
-    if (!this.deviceManager) return [];
-    try {
-      return this.deviceManager.getTrustedDeviceListSync();
-    } catch (err) {
-      hilog.error(0x0000, TAG, `Failed to get trusted devices: ${err}`);
-      return [];
-    }
-  }
-
   private async autoSaveProgress(): Promise<void> {
     if (!this.timerState.isRunning) {
       return;

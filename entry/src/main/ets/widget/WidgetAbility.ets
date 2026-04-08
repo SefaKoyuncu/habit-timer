@@ -8,10 +8,10 @@ const PREFS_NAME = 'widget_prefs';
 const FORM_IDS_KEY = 'form_ids';
 
 export default class WidgetAbility extends FormExtensionAbility {
-  async onAddForm(want: Want) {
+  onAddForm(want: Want) {
     hilog.info(0x0000, TAG, 'onAddForm');
     const formId = want.parameters!['ohos.extra.param.key.form_id'] as string;
-    await this.saveFormId(formId);
+    this.saveFormId(formId);
 
     let formData: Record<string, string> = {
       'habitName': 'No Active Habit',
@@ -20,9 +20,9 @@ export default class WidgetAbility extends FormExtensionAbility {
     return formBindingData.createFormBindingData(formData);
   }
 
-  async onRemoveForm(formId: string) {
+  onRemoveForm(formId: string) {
     hilog.info(0x0000, TAG, 'onRemoveForm');
-    await this.removeFormId(formId);
+    this.removeFormId(formId);
   }
 
   private async saveFormId(formId: string) {
